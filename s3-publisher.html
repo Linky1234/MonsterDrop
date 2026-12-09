@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MonsterDrop · S3 Publisher</title>
+  <link rel="stylesheet" href="./style.css?v=66">
+</head>
+<body>
+<main class="content">
+  <p><a href="./index.html">← MonsterDrop</a></p>
+  <div class="heading"><h1>S3 Publisher</h1>
+    <p>Publish a self-contained HTML file up to 2 MiB. Anyone with its CloudFront link can open it.</p>
+  </div>
+  <form id="publish" class="panel">
+    <div class="form-grid">
+      <label>Publisher server URL<input id="server" type="url" required placeholder="https://monsterdrop-s3.onrender.com"></label>
+      <label>Publisher connection key<input id="key" type="password" autocomplete="off" required></label>
+      <label class="full">HTML file<input id="file" type="file" accept=".html,.htm,text/html" required></label>
+    </div>
+    <div class="actions"><button id="submit" class="primary" type="submit">Publish HTML</button></div>
+    <p id="status" role="status"></p>
+  </form>
+</main>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+el("publish").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = el("submit");
+  if (button.disabled) return;
+  const status = el("status");
+  button.disabled = true;
+  try {
+    const server = new URL(el("server").value.trim());
+    if (server.protocol !== "https:" || server.username || server.password ||
+        server.pathname !== "/" || server.search || server.hash) {
+      throw Error("Enter the HTTPS publisher server address without a path.");
+    }
+    const file = el("file").files[0];
+    if (!file || !/\.html?$/i.test(file.name) || !file.size || file.size > 2 * 1024 * 1024) {
+      throw Error("Choose a nonempty HTML file up to 2 MiB.");
+    }
+    status.textContent = "Uploading to S3. A sleeping server may take a minute to start.";
+    const response = await fetch(server.origin + "/publish", {
+      method: "POST", credentials: "omit", redirect: "error",
+      headers: { "Content-Type": "application/octet-stream", "X-MonsterDrop-S3-Key": el("key").value.trim() },
+      body: file, signal: AbortSignal.timeout(120000)
+    });
+    const data = await response.json();
+    if (!response.ok) throw Error(data.error || "Upload failed.");
+    const url = new URL(data.url);
+    if (url.protocol !== "https:" || !/^[a-z0-9-]+\.cloudfront\.net$/.test(url.hostname)) {
+      throw Error("The publisher returned an unexpected URL.");
+    }
+    const link = document.createElement("a");
+    link.href = url.href;
+    link.textContent = url.href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    status.textContent = "Uploaded to S3. Open the link to check CloudFront: ";
+    status.append(link);
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
