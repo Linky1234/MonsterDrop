@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MonsterDrop · Static Hosts</title>
+<link rel="stylesheet" href="./style.css?v=66">
+</head>
+<body>
+<main class="content">
+  <p><a href="./index.html">← MonsterDrop</a></p>
+  <div class="heading"><h1>Static Hosts</h1>
+    <p>Build a link for an HTML or SVG file you’ve already uploaded or deployed.</p>
+  </div>
+  <form id="builder" class="panel">
+    <div class="form-grid">
+      <label>Provider<select id="provider"><option>ImageKit</option><option>GitHub Pages</option><option>Cloudflare Pages</option><option>Netlify</option><option>Vercel</option><option>Render Static Sites</option><option>Firebase Hosting</option><option>Surge</option></select></label>
+      <label>Your public base URL<input id="base" type="url" required></label>
+      <label class="full">File path<input id="path" placeholder="folder/index.html" required></label>
+    </div>
+    <p><a id="docs" target="_blank" rel="noopener noreferrer">Provider setup guide</a></p>
+    <div class="actions"><button class="primary" type="submit">Build link</button></div>
+    <p id="status" role="status"></p>
+    <label>Generated link<input id="output" readonly></label>
+    <div class="actions">
+      <a id="open" hidden target="_blank" rel="noopener noreferrer">Open link</a>
+      <button id="copy" class="secondary" type="button" disabled>Copy link</button>
+    </div>
+  </form>
+</main>
+<script>
+"use strict";
+const providers = [
+  [
+    "ImageKit",
+    "https://ik.imagekit.io/your-id",
+    "ik.imagekit.io",
+    "https://imagekit.io/docs/transformations",
+    true
+  ],
+  [
+    "GitHub Pages",
+    "https://your-name.github.io/your-repo",
+    "github.io",
+    "https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages"
+  ],
+  [
+    "Cloudflare Pages",
+    "https://your-project.pages.dev",
+    "pages.dev",
+    "https://developers.cloudflare.com/pages/framework-guides/deploy-anything/"
+  ],
+  [
+    "Netlify",
+    "https://your-site.netlify.app",
+    "netlify.app",
+    "https://docs.netlify.com/deploy/create-deploys/"
+  ],
+  [
+    "Vercel",
+    "https://your-project.vercel.app",
+    "vercel.app",
+    "https://vercel.com/docs/domains/working-with-domains"
+  ],
+  [
+    "Render Static Sites",
+    "https://your-site.onrender.com",
+    "onrender.com",
+    "https://render.com/docs/static-sites"
+  ],
+  [
+    "Firebase Hosting",
+    "https://your-project.web.app",
+    "web.app",
+    "https://firebase.google.com/docs/hosting"
+  ],
+  [
+    "Surge",
+    "https://your-project.surge.sh",
+    "surge.sh",
+    "https://surge.sh/docs/getting-started"
+  ]
+];
+const byId = id => document.getElementById(id);
+const provider = byId("provider"), base = byId("base"), filePath = byId("path");
+const status = byId("status"), output = byId("output"), openLink = byId("open"), copy = byId("copy");
+
+function buildLink(rawBase, rawPath, suffix, imagekit) {
+  const url = new URL(rawBase.trim());
+  const validHost = imagekit ? url.hostname === suffix : url.hostname.endsWith("." + suffix);
+  if (url.protocol !== "https:" || !validHost || url.username || url.password ||
+      url.port || url.search || url.hash) {
+    throw Error("Enter your HTTPS address on the selected provider without a query or fragment.");
+  }
+  if (imagekit && !url.pathname.split("/").some(Boolean)) {
+    throw Error("Enter your full ImageKit endpoint, including your ImageKit ID.");
+  }
+  const parts = rawPath.trim().split("/");
+  if (parts.some(part => !part || part === "." || part === ".." || /[\\\x00-\x1f]/.test(part)) ||
+      !/\.(html?|svg)$/i.test(parts.at(-1))) {
+    throw Error("Enter a relative file path ending in .html, .htm, or .svg.");
+  }
+  url.pathname = url.pathname.replace(/\/$/, "") + "/" + parts.map(encodeURIComponent).join("/");
+  return url.href;
+}
+
+function clearResult() {
+  output.value = "";
+  openLink.hidden = copy.disabled = true;
+  status.textContent = "";
+}
+function showProvider() {
+  const [, example, , docs] = providers[provider.selectedIndex];
+  base.placeholder = example;
+  byId("docs").href = docs;
+  clearResult();
+}
+provider.addEventListener("change", showProvider);
+base.addEventListener("input", clearResult);
+filePath.addEventListener("input", clearResult);
+showProvider();
+byId("builder").addEventListener("submit", event => {
+  event.preventDefault();
+  clearResult();
+  try {
+    const [, , suffix, , imagekit] = providers[provider.selectedIndex];
+    output.value = openLink.href = buildLink(base.value, filePath.value, suffix, imagekit);
+    openLink.hidden = copy.disabled = false;
+    status.textContent = "Open the link to check that the file is published and accessible.";
+  } catch (error) {
+    status.textContent = error.message;
+  }
+});
+copy.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(output.value);
+    status.textContent = "Link copied.";
+  } catch {
+    output.select();
+    status.textContent = "Link selected. Press Ctrl+C or Command+C to copy it.";
+  }
+});
+</script>
+</body>
+</html>
