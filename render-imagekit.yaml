@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: monsterdrop-imagekit
+    runtime: node
+    plan: free
+    buildCommand: node --check monsterdrop-imagekit.cjs
+    startCommand: node monsterdrop-imagekit.cjs
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: IMAGEKIT_PRIVATE_KEY
+        sync: false
+      - key: IMAGEKIT_PUBLISH_KEY
+        generateValue: true
